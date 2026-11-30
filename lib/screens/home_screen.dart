@@ -14,6 +14,7 @@ import '../theme/currency_format.dart';
 import '../widgets/auto_capture_sheet.dart';
 import '../widgets/budget_dialog.dart';
 import '../widgets/luxury_widgets.dart';
+import '../widgets/plan_cooling_tab.dart';
 import '../widgets/quick_input_sheet.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/split_bill_sheet.dart';
@@ -447,6 +448,16 @@ class HomeScreen extends StatelessWidget {
                 hideBalance: controller.hideBalance,
               ),
             ],
+            if (controller.unlockedCoolingWishes.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 12),
+              _UnlockedCoolingBanner(
+                count: controller.unlockedCoolingWishes.length,
+                onTap: () => PlanCoolingTab.showModal(
+                  context,
+                  controller: controller,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Row(
               children: <Widget>[
@@ -680,15 +691,79 @@ class _SafeToSpendHeroCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            '${snapshot.remainingDays} hari lagi · $pctUsed% limit terpakai',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: saku.textMuted,
-              fontFeatures: AppTheme.tabularNums,
-            ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                '${snapshot.remainingDays} hari lagi · $pctUsed% limit terpakai',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: saku.textMuted,
+                  fontFeatures: AppTheme.tabularNums,
+                ),
+              ),
+              if (snapshot.cycleLabel.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: saku.surfaceElevated,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: saku.border),
+                  ),
+                  child: Text(
+                    snapshot.cycleLabel,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: saku.textSecondary,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
+                  ),
+                ),
+            ],
           ),
+          if (snapshot.projectedDepletionDate != null && !hidden) ...<Widget>[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: saku.warningSoft,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: saku.warning.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 14,
+                    color: saku.warning,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Ritme ${IdrFormat.compact(snapshot.recentDailyBurn)}/hari: budget habis ${DateFormat('dd MMM').format(snapshot.projectedDepletionDate!)} (${snapshot.daysShortOfCycle} hari lebih cepat)',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: saku.warning,
+                        fontFeatures: AppTheme.tabularNums,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           SmoothProgressBar(
             value: snapshot.usageRatio,
@@ -934,6 +1009,64 @@ class _EmptyTransactionsCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _UnlockedCoolingBanner extends StatelessWidget {
+  const _UnlockedCoolingBanner({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final saku = context.saku;
+    return Material(
+      color: saku.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(SakuRadius.lg),
+        side: BorderSide(color: saku.income.withValues(alpha: 0.45), width: 1),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: saku.incomeSoft,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.hourglass_bottom_rounded,
+                  size: 18,
+                  color: saku.income,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  '$count keinginan selesai ditahan 72 jam · Putuskan sekarang',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: saku.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, color: saku.income),
+            ],
+          ),
+        ),
       ),
     );
   }

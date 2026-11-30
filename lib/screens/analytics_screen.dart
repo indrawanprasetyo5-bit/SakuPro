@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/currency_format.dart';
 import '../widgets/luxury_widgets.dart';
+import '../widgets/price_tracker_sheet.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/transactions_history_sheet.dart';
 
@@ -226,6 +227,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               );
             },
           ),
+          const SizedBox(height: 14),
+          _PriceTrackerBannerCard(
+            trackedCount: ctrl.trackedReceiptPrices.length,
+            comparableCount: ctrl.trackedReceiptPrices
+                .where((e) => e.entries.length >= 2)
+                .length,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              PriceTrackerSheet.show(context, controller: ctrl);
+            },
+          ),
           const SizedBox(height: 24),
           Text(
             'Pengaturan, Privasi & Backup',
@@ -309,29 +321,33 @@ class _CashflowComparisonCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 3),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        'Selisih ',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: saku.textMuted,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          'Selisih ',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: saku.textMuted,
+                          ),
                         ),
-                      ),
-                      AnimatedCurrencyText(
-                        amount: net,
-                        hidden: hideBalance,
-                        signed: true,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: net >= 0 ? saku.income : saku.expense,
-                          fontFeatures: AppTheme.tabularNums,
+                        AnimatedCurrencyText(
+                          amount: net,
+                          hidden: hideBalance,
+                          signed: true,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: net >= 0 ? saku.income : saku.expense,
+                            fontFeatures: AppTheme.tabularNums,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -403,24 +419,34 @@ class _ComparisonBarRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: saku.textSecondary,
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: saku.textSecondary,
+                ),
               ),
             ),
-            AnimatedCurrencyText(
-              amount: amount,
-              hidden: hidden,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: saku.textPrimary,
-                fontFeatures: AppTheme.tabularNums,
+            const SizedBox(width: 8),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: AnimatedCurrencyText(
+                  amount: amount,
+                  hidden: hidden,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: saku.textPrimary,
+                    fontFeatures: AppTheme.tabularNums,
+                  ),
+                ),
               ),
             ),
           ],
@@ -855,7 +881,7 @@ class _SixMonthTrendCardState extends State<_SixMonthTrendCard> {
               curve: Curves.easeOutCubic,
               builder: (context, progress, _) {
                 return SizedBox(
-                  height: 132,
+                  height: 152,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: List<Widget>.generate(widget.points.length, (i) {
@@ -930,16 +956,20 @@ class _SixMonthTrendCardState extends State<_SixMonthTrendCard> {
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: Text(
-                                  p.shortLabel,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: selected
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    color: selected
-                                        ? saku.textPrimary
-                                        : saku.textMuted,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    p.shortLabel,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: selected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: selected
+                                          ? saku.textPrimary
+                                          : saku.textMuted,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1036,7 +1066,7 @@ class _WeekdayPatternCard extends StatelessWidget {
               curve: Curves.easeOutCubic,
               builder: (context, progress, _) {
                 return SizedBox(
-                  height: 102,
+                  height: 122,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: pattern.buckets.map((bucket) {
@@ -1066,16 +1096,20 @@ class _WeekdayPatternCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Text(
-                              bucket.shortLabel,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: isPeak
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                                color: isPeak
-                                    ? saku.expense
-                                    : saku.textMuted,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                bucket.shortLabel,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: isPeak
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: isPeak
+                                      ? saku.expense
+                                      : saku.textMuted,
+                                ),
                               ),
                             ),
                           ],
@@ -1088,6 +1122,87 @@ class _WeekdayPatternCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _PriceTrackerBannerCard extends StatelessWidget {
+  const _PriceTrackerBannerCard({
+    required this.trackedCount,
+    required this.comparableCount,
+    required this.onTap,
+  });
+
+  final int trackedCount;
+  final int comparableCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final saku = context.saku;
+    return TactilePressScale(
+      pressedScale: 0.985,
+      child: Material(
+        color: saku.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SakuRadius.lg),
+          side: BorderSide(color: saku.border, width: 1),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: saku.brandSoft,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.local_offer_outlined,
+                    size: 20,
+                    color: saku.brandInteractive,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Pelacak Harga Struk',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        trackedCount == 0
+                            ? 'Scan struk belanja untuk membandingkan harga toko'
+                            : '$trackedCount barang terlacak · $comparableCount punya perbandingan harga',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: saku.textMuted,
+                          fontFeatures: AppTheme.tabularNums,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: saku.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

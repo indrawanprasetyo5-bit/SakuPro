@@ -19,14 +19,17 @@ Aplikasi Android pencatatan keuangan pribadi berbasis Flutter yang berjalan 100%
 
 Pilih berkas APK dari [halaman rilis terbaru](https://github.com/indrawanprasetyo5-bit/SakuPro/releases/latest) sesuai arsitektur perangkat:
 
-- `SakuProWann-v1.7.2-arm64.apk` (~32.5 MB): Direkomendasikan untuk hampir semua HP Android modern (64-bit).
-- `SakuProWann-v1.7.2-armv7.apk` (~26.5 MB): Khusus HP Android lama (32-bit).
+- `SakuProWann-v1.8.0-arm64.apk` (~32.7 MB): Direkomendasikan untuk hampir semua HP Android modern (64-bit).
+- `SakuProWann-v1.8.0-armv7.apk` (~26.6 MB): Khusus HP Android lama (32-bit).
 
 > Catatan: Versi Web Preview dijalankan dengan penyimpanan in-memory untuk eksplorasi tampilan dengan cepat (data ter-reset saat halaman di-refresh). Untuk pemakaian harian yang menyimpan data permanen di SQLite, kamera/galeri OCR, Share Intent, widget layar utama, dan biometrik, gunakan APK Android.
 
 ## Fitur Utama
 
-- **Beranda Bento & Safe-to-Spend**: Menampilkan jatah belanja harian yang aman berdasarkan sisa anggaran dan sisa hari bulan berjalan, total saldo bersih, arus kas bulanan, serta riwayat terbaru dengan geser-untuk-hapus dan tombol `Urungkan`.
+- **Siklus Gajian Custom & Prediksi Habis Budget (Safe-to-Spend)**: Atur tanggal mulai siklus budget (tgl 1 sampai 28) di dialog anggaran agar perhitungan jatah belanja harian dan arus kas mengikuti tanggal gajian. Kartu Safe-to-Spend juga menghitung perkiraan tanggal habis anggaran berdasarkan rata-rata pengeluaran 7 hari terakhir.
+- **Konversi Harga ke Jam Kerja**: Aktifkan penghasilan bulanan dan total jam kerja secara opsional di Pengaturan untuk melihat estimasi beban kerja (`Setara ... jam/hari kerja`) saat menginput nominal, membuka rincian transaksi, meninjau daftar Tahan 72 Jam, dan di insight analitik.
+- **Wishlist "Tahan 72 Jam" (Anti-Belanja Impulsif)**: Tahan keinginan belanja konsumtif selama 72 jam di tab `Tahan 72 Jam` pada Rencana Keuangan, lengkap dengan pratinjau dampaknya terhadap jatah harian. Barang yang selesai ditunggu muncul di banner Beranda untuk dipilih `Batal Beli` (rekap total uang terselamatkan dan opsi pindah 1-ketuk ke Goal) atau `Jadi Beli`.
+- **Pelacak Harga Barang dari Struk (Personal Price Tracker)**: Riwayat item dari struk belanja otomatis dikelompokkan per barang untuk membandingkan harga satuan antar toko, menandai toko termurah, dan melihat tren kenaikan atau penurunan harga di tab Analitik.
 - **Ketik Cepat Ala Chat & Preset 1-Ketuk**: Catat langsung dari bar bawah (misalnya `kopi 25rb gopay`, `ayam bakar 38rb dana`, atau `gaji 8.5jt bca`) dengan 4 chip preset yang otomatis menyesuaikan kebiasaan 30 hari terakhir.
 - **Scan Struk Multi-Baris & Share Resi Bank/E-Wallet (OCR Offline)**: Foto struk belanja atau kirim bukti transfer lewat tombol Bagikan (Share) dari Bank Jago, SeaBank, DANA, GoPay, OVO, ShopeePay, BCA/myBCA, Mandiri/Livin', BRImo, dan blu. Ekstraksi rincian item multi-baris, pajak/layanan (PB1/PPN/Service), diskon, catatan transfer, biaya admin, dompet asal, tanggal/jam resi, kategori pintar, arsip foto struk lokal, serta peringatan anti-catat ganda berjalan langsung di perangkat dengan Google ML Kit.
 - **Split Bill / Patungan**: Hitung patungan bagi rata atau nominal per orang. Porsi pribadi langsung masuk ke pengeluaran, sedangkan porsi teman tercatat ke daftar Piutang dan siap ditagih lewat WhatsApp.

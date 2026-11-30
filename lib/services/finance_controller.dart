@@ -8,11 +8,13 @@ import '../db/database_helper.dart';
 import '../models/automation_models.dart';
 import '../models/category_meta.dart';
 import '../models/roadmap_models.dart';
+import '../models/signature_models.dart';
 import '../models/transaction_item.dart';
 import '../models/wallet.dart';
 import '../theme/currency_format.dart';
 import 'automation_bridge_service.dart';
 import 'export_backup_service.dart';
+import 'price_tracker_service.dart';
 import 'receipt_archive.dart';
 
 enum SafeSpendLevel {
@@ -33,6 +35,10 @@ class SafeSpendSnapshot {
     required this.dailySafeAmount,
     required this.usageRatio,
     required this.level,
+    this.recentDailyBurn = 0,
+    this.projectedDepletionDate,
+    this.daysShortOfCycle,
+    this.cycleLabel = '',
   });
 
   final int monthlyBudget;
@@ -42,6 +48,10 @@ class SafeSpendSnapshot {
   final int dailySafeAmount;
   final double usageRatio;
   final SafeSpendLevel level;
+  final int recentDailyBurn;
+  final DateTime? projectedDepletionDate;
+  final int? daysShortOfCycle;
+  final String cycleLabel;
 }
 
 class CategorySpendSlice {
@@ -186,6 +196,12 @@ class FinanceController extends ChangeNotifier {
   List<RecurringIncomeModel> _recurringIncomes = <RecurringIncomeModel>[];
   final Set<String> _sentAlertKeysToday = <String>{};
 
+  int _paydayStartDay = 1;
+  int _workMonthlyIncome = 0;
+  int _workHoursPerMonth = 160;
+  int _coolingWishSeq = 0;
+  List<CoolingWishItem> _coolingWishes = <CoolingWishItem>[];
+
   int _monthlyBudget = 3000000;
   List<WalletModel> _wallets = <WalletModel>[];
   List<TransactionModel> _transactions = <TransactionModel>[];
@@ -268,6 +284,128 @@ class FinanceController extends ChangeNotifier {
 
   List<TransactionModel> get currentMonthTransactions =>
       transactionsForMonth(now);
+
+  int get paydayStartDay => _paydayStartDay;
+
+  (DateTime start, DateTime end) get activeBudgetCycle {
+    final current = now;
+    if (_paydayStartDay <= 1) {
+      final start = DateTime(current.year, current.month, 1);
+      final end = DateTime(current.year, current.month + 1, 0, 23, 59, 59);
+      return (start, end);
+    }
+    final DateTime start;
+    if (current.day >= _paydayStartDay) {
+      start = DateTime(current.year, current.month, _paydayStartDay);
+    } else {
+      start = DateTime(current.year, current.month - 1, _paydayStartDay);
+    }
+    final nextStart = DateTime(start.year, start.month + 1, _paydayStartDay);
+    final end = nextStart.subtract(const Duration(seconds: 1));
+    return (start, end);
+  }
+
+  String get activeBudgetCycleLabel {
+    if (_paydayStartDay <= 1) {
+      return '';
+    }
+    final cycle = activeBudgetCycle;
+    final startStr =
+        '${cycle.$1.day} ${_trendShortMonths[(cycle.$1.month - 1).clamp(0, 11)]}';
+    final endStr =
+        '${cycle.$2.day} ${_trendShortMonths[(cycle.$2.month - 1).clamp(0, 11)]}';
+    return '$startStr - $endStr';
+  }
+
+  List<TransactionModel> get currentCycleTransactions {
+    final cycle = activeBudgetCycle;
+    return _transactions.where((tx) {
+      return !tx.transactionDate.isBefore(cycle.$1) &&
+          !tx.transactionDate.isAfter(cycle.$2);
+    }).toList();
+  }
+
+  int get workMonthlyIncome => _workMonthlyIncome;
+
+  int get workHoursPerMonth => _workHoursPerMonth;
+
+  bool get isWorkHoursEnabled =>
+      _workMonthlyIncome > 0 && _workHoursPerMonth > 0;
+
+  double get hourlyWage =>
+      isWorkHoursEnabled ? _workMonthlyIncome / _workHoursPerMonth : 0;
+
+  String? formatWorkEffort(int amount, {bool respectPrivacy = true}) {
+    if (!isWorkHoursEnabled || amount <= 0) {
+      return null;
+    }
+    if (respectPrivacy && _hideBalance) {
+      return null;
+    }
+    final wage = hourlyWage;
+    if (wage <= 0) {
+      return null;
+    }
+    final hours = amount / wage;
+    if (hours < 1.0) {
+      final mins = (hours * 60).round().clamp(1, 59);
+      return '$mins menit kerja';
+    }
+    if (hours < 8.0) {
+      final rounded = (hours * 10).round() / 10;
+      final str = rounded == rounded.roundToDouble()
+          ? rounded.toInt().toString()
+          : rounded.toStringAsFixed(1).replaceAll('.', ',');
+      return '$str jam kerja';
+    }
+    final days = hours / 8.0;
+    final roundedDays = (days * 10).round() / 10;
+    final str = roundedDays == roundedDays.roundToDouble()
+        ? roundedDays.toInt().toString()
+        : roundedDays.toStringAsFixed(1).replaceAll('.', ',');
+    return '$str hari kerja';
+  }
+
+  List<CoolingWishItem> get coolingWishes =>
+      List<CoolingWishItem>.unmodifiable(_coolingWishes);
+
+  List<CoolingWishItem> get activeCoolingWishes {
+    final list = _coolingWishes.where((w) => w.isActive).toList()
+      ..sort((a, b) => a.unlockAt.compareTo(b.unlockAt));
+    return list;
+  }
+
+  List<CoolingWishItem> get unlockedCoolingWishes {
+    final current = now;
+    return activeCoolingWishes.where((w) => w.isUnlockedAt(current)).toList();
+  }
+
+  List<CoolingWishItem> get resistedCoolingWishes {
+    final list = _coolingWishes
+        .where((w) => w.status == CoolingWishStatus.resisted)
+        .toList()
+      ..sort(
+        (a, b) =>
+            (b.resolvedAt ?? b.createdAt).compareTo(a.resolvedAt ?? a.createdAt),
+      );
+    return list;
+  }
+
+  int get totalImpulseSavedAmount {
+    var sum = 0;
+    for (final w in _coolingWishes) {
+      if (w.status == CoolingWishStatus.resisted) {
+        sum += w.amount;
+      }
+    }
+    return sum;
+  }
+
+  int get resistedWishCount =>
+      _coolingWishes.where((w) => w.status == CoolingWishStatus.resisted).length;
+
+  List<TrackedItemPriceHistory> get trackedReceiptPrices =>
+      PriceTrackerService.extractFromTransactions(_transactions);
 
   List<DateTime> get selectableMonths {
     final current = DateTime(now.year, now.month);
@@ -457,6 +595,15 @@ class FinanceController extends ChangeNotifier {
           );
         }
       }
+
+      if (expense > 0) {
+        final effort = formatWorkEffort(expense);
+        if (effort != null) {
+          insights.add(
+            'Total pengeluaran bulan ini setara dengan $effort.',
+          );
+        }
+      }
     }
 
     return MonthlyAnalyticsReport(
@@ -474,11 +621,43 @@ class FinanceController extends ChangeNotifier {
 
   SafeSpendSnapshot get safeToSpend {
     final current = now;
-    final daysInMonth = DateTime(current.year, current.month + 1, 0).day;
-    final remainingDays = (daysInMonth - current.day + 1).clamp(1, 31);
-    final spent = monthlyExpense;
+    final cycle = activeBudgetCycle;
+    final startDateOnly = DateTime(cycle.$1.year, cycle.$1.month, cycle.$1.day);
+    final endDateOnly = DateTime(cycle.$2.year, cycle.$2.month, cycle.$2.day);
+    final todayDateOnly = DateTime(current.year, current.month, current.day);
+
+    final int totalCycleDays;
+    final int remainingDays;
+    final int spent;
+    final List<TransactionModel> cycleTx;
+
+    if (_paydayStartDay <= 1) {
+      totalCycleDays = DateTime(current.year, current.month + 1, 0).day;
+      remainingDays = (totalCycleDays - current.day + 1).clamp(1, 31);
+      cycleTx = currentMonthTransactions;
+      spent = monthlyExpense;
+    } else {
+      totalCycleDays = (endDateOnly.difference(startDateOnly).inDays + 1).clamp(
+        1,
+        35,
+      );
+      remainingDays = (endDateOnly.difference(todayDateOnly).inDays + 1).clamp(
+        1,
+        35,
+      );
+      cycleTx = currentCycleTransactions;
+      var sum = 0;
+      for (final tx in cycleTx) {
+        if (tx.kind == TransactionKind.expense) {
+          sum += tx.amount;
+        }
+      }
+      spent = sum;
+    }
+
     final budget = _monthlyBudget;
     final remaining = budget - spent;
+    final label = activeBudgetCycleLabel;
 
     if (budget <= 0) {
       return SafeSpendSnapshot(
@@ -489,12 +668,54 @@ class FinanceController extends ChangeNotifier {
         dailySafeAmount: 0,
         usageRatio: 0,
         level: SafeSpendLevel.caution,
+        cycleLabel: label,
       );
     }
 
     final ratio = spent / budget;
     final dailySafe = remaining <= 0 ? 0 : (remaining / remainingDays).floor();
-    final idealDaily = budget / daysInMonth;
+    final idealDaily = budget / totalCycleDays;
+
+    // Recent 7-day rolling burn rate bounded within the active cycle.
+    final sevenDaysAgo = todayDateOnly.subtract(const Duration(days: 6));
+    final burnStart = sevenDaysAgo.isAfter(startDateOnly)
+        ? sevenDaysAgo
+        : startDateOnly;
+    final burnEnd = DateTime(
+      current.year,
+      current.month,
+      current.day,
+      23,
+      59,
+      59,
+    );
+    var recentBurnSum = 0;
+    for (final tx in cycleTx) {
+      if (tx.kind == TransactionKind.expense &&
+          !tx.transactionDate.isBefore(burnStart) &&
+          !tx.transactionDate.isAfter(burnEnd)) {
+        recentBurnSum += tx.amount;
+      }
+    }
+    final burnDays = (todayDateOnly.difference(burnStart).inDays + 1).clamp(
+      1,
+      7,
+    );
+    final recentDailyBurn = recentBurnSum > 0
+        ? (recentBurnSum / burnDays).round()
+        : 0;
+
+    DateTime? projectedDepletionDate;
+    int? daysShortOfCycle;
+    if (remaining > 0 && recentDailyBurn > dailySafe && remainingDays > 1) {
+      final daysUntilEmpty = (remaining / recentDailyBurn).floor();
+      if (daysUntilEmpty < remainingDays - 1) {
+        projectedDepletionDate = todayDateOnly.add(
+          Duration(days: daysUntilEmpty),
+        );
+        daysShortOfCycle = (remainingDays - 1) - daysUntilEmpty;
+      }
+    }
 
     final SafeSpendLevel level;
     if (remaining < 0) {
@@ -513,6 +734,10 @@ class FinanceController extends ChangeNotifier {
       dailySafeAmount: dailySafe,
       usageRatio: ratio,
       level: level,
+      recentDailyBurn: recentDailyBurn,
+      projectedDepletionDate: projectedDepletionDate,
+      daysShortOfCycle: daysShortOfCycle,
+      cycleLabel: label,
     );
   }
 
@@ -662,6 +887,10 @@ class FinanceController extends ChangeNotifier {
       'merchant_category_memory': _learnedMerchantCategories,
       'auto_pay_bill_ids': _autoPayBillIds.toList(),
       'recurring_incomes': _recurringIncomes.map((e) => e.toJson()).toList(),
+      'payday_start_day': _paydayStartDay,
+      'work_monthly_income': _workMonthlyIncome,
+      'work_hours_per_month': _workHoursPerMonth,
+      'cooling_wishlist': _coolingWishes.map((e) => e.toJson()).toList(),
     };
     return base;
   }
@@ -738,6 +967,43 @@ class FinanceController extends ChangeNotifier {
             )
             .toList();
         await _persistRecurringIncomes();
+      }
+      if (auto['payday_start_day'] is num) {
+        _paydayStartDay = (auto['payday_start_day'] as num).toInt().clamp(
+          1,
+          28,
+        );
+        await store.setSetting(
+          'payday_start_day',
+          _paydayStartDay.toString(),
+        );
+      }
+      if (auto['work_monthly_income'] is num) {
+        _workMonthlyIncome = (auto['work_monthly_income'] as num)
+            .toInt()
+            .clamp(0, 1000000000);
+        await store.setSetting(
+          'work_monthly_income',
+          _workMonthlyIncome.toString(),
+        );
+      }
+      if (auto['work_hours_per_month'] is num) {
+        _workHoursPerMonth = (auto['work_hours_per_month'] as num)
+            .toInt()
+            .clamp(1, 744);
+        await store.setSetting(
+          'work_hours_per_month',
+          _workHoursPerMonth.toString(),
+        );
+      }
+      if (auto['cooling_wishlist'] is List) {
+        _coolingWishes = (auto['cooling_wishlist'] as List)
+            .whereType<Map>()
+            .map(
+              (m) => CoolingWishItem.fromJson(Map<String, Object?>.from(m)),
+            )
+            .toList();
+        await _persistCoolingWishes();
       }
     }
 
@@ -1253,6 +1519,40 @@ class FinanceController extends ChangeNotifier {
         }
       } catch (_) {
         _recurringIncomes = <RecurringIncomeModel>[];
+      }
+    }
+
+    _paydayStartDay =
+        (int.tryParse((await store.getSetting('payday_start_day')) ?? '1') ??
+                1)
+            .clamp(1, 28);
+    _workMonthlyIncome =
+        (int.tryParse(
+                  (await store.getSetting('work_monthly_income')) ?? '0',
+                ) ??
+                0)
+            .clamp(0, 1000000000);
+    _workHoursPerMonth =
+        (int.tryParse(
+                  (await store.getSetting('work_hours_per_month')) ?? '160',
+                ) ??
+                160)
+            .clamp(1, 744);
+
+    final rawWishes = await store.getSetting('cooling_wishlist_v1');
+    if (rawWishes != null && rawWishes.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawWishes);
+        if (decoded is List) {
+          _coolingWishes = decoded
+              .whereType<Map>()
+              .map(
+                (m) => CoolingWishItem.fromJson(Map<String, Object?>.from(m)),
+              )
+              .toList();
+        }
+      } catch (_) {
+        _coolingWishes = <CoolingWishItem>[];
       }
     }
   }
@@ -2104,6 +2404,132 @@ class FinanceController extends ChangeNotifier {
     }
     notifyListeners();
     return createdDebts;
+  }
+
+  Future<void> setPaydayStartDay(int day) async {
+    final safeDay = day.clamp(1, 28);
+    _paydayStartDay = safeDay;
+    await _store?.setSetting('payday_start_day', safeDay.toString());
+    unawaited(_syncHomeWidgetAndReminders());
+    notifyListeners();
+  }
+
+  Future<void> setWorkHoursConfig({
+    required int monthlyIncome,
+    required int hoursPerMonth,
+  }) async {
+    final safeIncome = monthlyIncome.clamp(0, 1000000000);
+    final safeHours = hoursPerMonth.clamp(1, 744);
+    _workMonthlyIncome = safeIncome;
+    _workHoursPerMonth = safeHours;
+    await _store?.setSetting('work_monthly_income', safeIncome.toString());
+    await _store?.setSetting('work_hours_per_month', safeHours.toString());
+    notifyListeners();
+  }
+
+  Future<void> _persistCoolingWishes() async {
+    await _store?.setSetting(
+      'cooling_wishlist_v1',
+      jsonEncode(_coolingWishes.map((w) => w.toJson()).toList()),
+    );
+  }
+
+  Future<void> addCoolingWish({
+    required String title,
+    required int amount,
+    required String category,
+    String reason = '',
+    int coolingHours = 72,
+  }) async {
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty || amount <= 0) {
+      return;
+    }
+    final created = now;
+    final hours = coolingHours.clamp(1, 720);
+    _coolingWishSeq++;
+    final wish = CoolingWishItem(
+      id: 'wish_${created.microsecondsSinceEpoch}_$_coolingWishSeq',
+      title: cleanTitle,
+      amount: amount,
+      category: category,
+      reason: reason.trim(),
+      createdAt: created,
+      unlockAt: created.add(Duration(hours: hours)),
+      status: CoolingWishStatus.waiting,
+    );
+    _coolingWishes = <CoolingWishItem>[wish, ..._coolingWishes];
+    await _persistCoolingWishes();
+    notifyListeners();
+  }
+
+  Future<void> markWishResisted(
+    String id, {
+    int? moveToGoalId,
+    int? sourceWalletId,
+  }) async {
+    final idx = _coolingWishes.indexWhere((w) => w.id == id);
+    if (idx < 0) {
+      return;
+    }
+    final target = _coolingWishes[idx];
+    final nextList = List<CoolingWishItem>.from(_coolingWishes);
+    nextList[idx] = target.copyWith(
+      status: CoolingWishStatus.resisted,
+      resolvedAt: now,
+    );
+    _coolingWishes = nextList;
+    await _persistCoolingWishes();
+
+    if (moveToGoalId != null && sourceWalletId != null && target.amount > 0) {
+      final store = _store;
+      if (store != null) {
+        await store.addGoalContribution(
+          goalId: moveToGoalId,
+          amount: target.amount,
+          walletId: sourceWalletId,
+          timestamp: now,
+        );
+        await _reloadData();
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> markWishBought(String id, {required int walletId}) async {
+    final idx = _coolingWishes.indexWhere((w) => w.id == id);
+    if (idx < 0) {
+      return;
+    }
+    final target = _coolingWishes[idx];
+    final nextList = List<CoolingWishItem>.from(_coolingWishes);
+    nextList[idx] = target.copyWith(
+      status: CoolingWishStatus.bought,
+      resolvedAt: now,
+    );
+    _coolingWishes = nextList;
+    await _persistCoolingWishes();
+
+    final timestamp = now;
+    final tx = TransactionModel(
+      kind: TransactionKind.expense,
+      amount: target.amount,
+      category: target.category,
+      note: target.title,
+      walletId: walletId,
+      transactionDate: timestamp,
+      createdAt: timestamp,
+      receiptDetail: target.reason.isNotEmpty
+          ? 'Diputuskan setelah masa tunggu\nCatatan: ${target.reason}'
+          : 'Diputuskan setelah masa tunggu',
+    );
+    await addTransaction(tx);
+  }
+
+  Future<void> deleteCoolingWish(String id) async {
+    _coolingWishes = _coolingWishes.where((w) => w.id != id).toList();
+    await _persistCoolingWishes();
+    notifyListeners();
   }
 }
 

@@ -36,6 +36,7 @@ class _BudgetDialogState extends State<BudgetDialog> {
   ];
 
   late final TextEditingController _controller;
+  late int _paydayStartDay;
 
   @override
   void initState() {
@@ -43,6 +44,7 @@ class _BudgetDialogState extends State<BudgetDialog> {
     _controller = TextEditingController(
       text: widget.controller.monthlyBudget.toString(),
     );
+    _paydayStartDay = widget.controller.paydayStartDay.clamp(1, 28);
   }
 
   @override
@@ -63,9 +65,18 @@ class _BudgetDialogState extends State<BudgetDialog> {
     }
     HapticFeedback.lightImpact();
     await widget.controller.setMonthlyBudget(val);
+    await widget.controller.setPaydayStartDay(_paydayStartDay);
     if (mounted) {
       Navigator.of(context).pop();
     }
+  }
+
+  String _cyclePreviewLabel() {
+    if (_paydayStartDay <= 1) {
+      return 'Siklus normal: tanggal 1 sampai akhir bulan';
+    }
+    final nextEnd = _paydayStartDay - 1;
+    return 'Siklus gajian: tgl $_paydayStartDay bulan ini s/d tgl $nextEnd bulan depan';
   }
 
   @override
@@ -172,6 +183,88 @@ class _BudgetDialogState extends State<BudgetDialog> {
                   ),
                 );
               }).toList(),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Siklus Tanggal Gajian',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final presetDay in const <int>[1, 25, 28])
+                  ChoiceChip(
+                    selected: _paydayStartDay == presetDay,
+                    label: Text(
+                      presetDay == 1 ? 'Tgl 1 (Default)' : 'Tgl $presetDay',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: AppTheme.tabularNums,
+                      ),
+                    ),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _paydayStartDay = presetDay);
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: saku.surfaceElevated,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: saku.border),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      _cyclePreviewLabel(),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: saku.textSecondary,
+                        fontFeatures: AppTheme.tabularNums,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Kurangi tanggal',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _paydayStartDay > 1
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _paydayStartDay--);
+                          }
+                        : null,
+                    icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
+                  ),
+                  Text(
+                    '$_paydayStartDay',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: saku.brandInteractive,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tambah tanggal',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _paydayStartDay < 28
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _paydayStartDay++);
+                          }
+                        : null,
+                    icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 20),
             Row(

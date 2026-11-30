@@ -337,6 +337,19 @@ class TransactionDetailSheet extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (transaction.kind == TransactionKind.expense &&
+                      controller.formatWorkEffort(transaction.amount) !=
+                          null) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Setara ${controller.formatWorkEffort(transaction.amount)!}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: saku.textMuted,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

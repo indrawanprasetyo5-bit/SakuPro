@@ -1389,13 +1389,24 @@ class _QuickInputSheetState extends State<QuickInputSheet> {
           children: <Widget>[
             Text('Nominal (Rp)', style: Theme.of(context).textTheme.labelLarge),
             if (manualAmount > 0)
-              Text(
-                IdrFormat.currency(manualAmount),
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: saku.brandInteractive,
-                  fontFeatures: AppTheme.tabularNums,
+              Flexible(
+                child: Text(
+                  _selectedKind == TransactionKind.expense &&
+                          widget.controller.formatWorkEffort(
+                                manualAmount,
+                                respectPrivacy: false,
+                              ) !=
+                              null
+                      ? '${IdrFormat.currency(manualAmount)} · ${widget.controller.formatWorkEffort(manualAmount, respectPrivacy: false)!}'
+                      : IdrFormat.currency(manualAmount),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: saku.brandInteractive,
+                    fontFeatures: AppTheme.tabularNums,
+                  ),
                 ),
               ),
           ],

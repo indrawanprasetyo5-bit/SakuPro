@@ -5,6 +5,7 @@ import '../services/finance_controller.dart';
 import '../theme/app_colors.dart';
 import '../widgets/plan_bills_tab.dart';
 import '../widgets/plan_budgets_tab.dart';
+import '../widgets/plan_cooling_tab.dart';
 import '../widgets/plan_debts_tab.dart';
 import '../widgets/plan_goals_tab.dart';
 
@@ -19,7 +20,7 @@ class PlanScreen extends StatelessWidget {
     final hidden = controller.hideBalance;
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           titleSpacing: 20,
@@ -78,6 +79,7 @@ class PlanScreen extends StatelessWidget {
                   Tab(text: 'Goals'),
                   Tab(text: 'Tagihan'),
                   Tab(text: 'Hutang & Piutang'),
+                  Tab(text: 'Tahan 72 Jam'),
                 ],
               ),
             ),
@@ -89,6 +91,7 @@ class PlanScreen extends StatelessWidget {
             PlanGoalsTab(controller: controller),
             PlanBillsTab(controller: controller),
             PlanDebtsTab(controller: controller),
+            PlanCoolingTab(controller: controller),
           ],
         ),
       ),

@@ -313,18 +313,20 @@ class _SettingsSectionPanelState extends State<SettingsSectionPanel> {
                           color: saku.brandInteractive,
                         ),
                         const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              'Mode Tampilan',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            Text(
-                              isDark ? 'Mode Gelap aktif' : 'Mode Terang aktif',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ],
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                'Mode Tampilan',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              Text(
+                                isDark ? 'Mode Gelap aktif' : 'Mode Terang aktif',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -494,6 +496,36 @@ class _SettingsSectionPanelState extends State<SettingsSectionPanel> {
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => BudgetDialog.show(context, controller: ctrl),
+              ),
+              Divider(height: 1, color: saku.border),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                leading: Icon(
+                  Icons.work_history_outlined,
+                  color: saku.brandInteractive,
+                ),
+                title: Text(
+                  'Konversi Harga ke Jam Kerja',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                subtitle: Text(
+                  ctrl.isWorkHoursEnabled
+                      ? '${IdrFormat.compact(ctrl.workMonthlyIncome, hidden: ctrl.hideBalance)} / ${ctrl.workHoursPerMonth} jam per bulan'
+                      : 'Aktifkan untuk melihat harga dalam jam kerja',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: saku.textSecondary,
+                    fontFeatures: AppTheme.tabularNums,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => showSakuBottomSheet<void>(
+                  context: context,
+                  builder: (ctx) => _WorkHoursConfigSheet(controller: ctrl),
+                ),
               ),
             ],
           ),
@@ -870,6 +902,176 @@ class _RestoreJsonDialogState extends State<_RestoreJsonDialog> {
                     child: Text(
                       _isRestoring ? 'Memulihkan...' : 'Pulihkan Sekarang',
                     ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkHoursConfigSheet extends StatefulWidget {
+  const _WorkHoursConfigSheet({required this.controller});
+
+  final FinanceController controller;
+
+  @override
+  State<_WorkHoursConfigSheet> createState() => _WorkHoursConfigSheetState();
+}
+
+class _WorkHoursConfigSheetState extends State<_WorkHoursConfigSheet> {
+  static const List<int> _hourPresets = <int>[120, 160, 173, 200];
+
+  late final TextEditingController _incomeController;
+  late int _hoursPerMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialIncome = widget.controller.workMonthlyIncome;
+    _incomeController = TextEditingController(
+      text: initialIncome > 0 ? initialIncome.toString() : '',
+    );
+    _hoursPerMonth = widget.controller.workHoursPerMonth.clamp(40, 320);
+  }
+
+  @override
+  void dispose() {
+    _incomeController.dispose();
+    super.dispose();
+  }
+
+  int _parsedIncome() {
+    final digits = _incomeController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(digits) ?? 0;
+  }
+
+  Future<void> _save() async {
+    await widget.controller.setWorkHoursConfig(
+      monthlyIncome: _parsedIncome(),
+      hoursPerMonth: _hoursPerMonth,
+    );
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _disable() async {
+    await widget.controller.setWorkHoursConfig(
+      monthlyIncome: 0,
+      hoursPerMonth: _hoursPerMonth,
+    );
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saku = context.saku;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final income = _parsedIncome();
+    final hourly = income > 0 ? (income / _hoursPerMonth).round() : 0;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const SakuSheetHandle(),
+            const SizedBox(height: 16),
+            Text(
+              'Konversi Harga ke Jam Kerja',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Lihat berapa jam kerja yang dibutuhkan untuk membeli sesuatu saat mencatat atau mengecek detail pengeluaran.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _incomeController,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                prefixText: 'Rp ',
+                labelText: 'Penghasilan bersih per bulan',
+                hintText: 'Mis. 6000000 (isi 0 untuk matikan)',
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Total Jam Kerja Sebulan',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _hourPresets.map((h) {
+                return ChoiceChip(
+                  label: Text('$h jam'),
+                  selected: _hoursPerMonth == h,
+                  onSelected: (_) => setState(() => _hoursPerMonth = h),
+                );
+              }).toList(),
+            ),
+            if (hourly > 0) ...<Widget>[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: saku.brandSoft,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Text(
+                  'Nilai waktumu: ${IdrFormat.currency(hourly)} / jam',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: saku.brandInteractive,
+                    fontFeatures: AppTheme.tabularNums,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Row(
+              children: <Widget>[
+                if (widget.controller.isWorkHoursEnabled) ...<Widget>[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _disable,
+                      child: const Text('Matikan'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ] else ...<Widget>[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    onPressed: _save,
+                    child: const Text('Simpan'),
                   ),
                 ),
               ],
